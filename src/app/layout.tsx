@@ -1,7 +1,5 @@
-
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Montserrat, Pacifico } from "next/font/google";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -14,6 +12,18 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const montserrat = Montserrat({
+  variable: "--font-montserrat",
+  subsets: ["latin"],
+  weight: ["700", "800"],
+});
+
+const pacifico = Pacifico({
+  variable: "--font-pacifico",
+  subsets: ["latin"],
+  weight: "400",
+});
+
 export const metadata: Metadata = {
   title: "TaskD",
   description: "Application TaskD",
@@ -22,14 +32,11 @@ export const metadata: Metadata = {
 export default function RootLayout({
   children,
 }: {
-  children: ReactNode;
+  children: React.ReactNode;
 }) {
   return (
-    <html
-      lang="fr"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">
+    <html lang="fr" className={`${geistSans.variable} ${geistMono.variable} ${montserrat.variable} ${pacifico.variable} h-full`}>
+      <body className="min-h-full flex flex-col font-sans antialiased">
         {children}
       </body>
     </html>
