@@ -273,13 +273,12 @@ export default function Home() {
       Relevez les défis et surpassez vous en compétences
     </h3>
 
-    <button
-      type="button"
-      onClick={() => setAuthModal("register")}
+    <a
+      href="/register"
       className="flex h-11 w-full cursor-pointer items-center justify-center rounded bg-[#0b8be8] text-sm font-semibold text-white shadow-md shadow-sky-500/30 transition hover:bg-sky-600 md:w-[340px]"
     >
       Trouver une tâche
-    </button>
+    </a>
   </section>
 </div>
       <Temoignages />

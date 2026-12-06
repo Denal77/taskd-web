@@ -74,8 +74,8 @@ export default function LoginPage() {
         <div className="mt-6 grid items-center gap-10 md:grid-cols-2 md:gap-[3%]">
           {/* L'image a le même fond (#fafafa) que la page */}
           <Image
-            src="/chair.jpeg"
-            alt="Illustration : un homme installé dans un fauteuil rouge avec son ordinateur"
+            src="/New.png"
+            alt="Illustration de connexion TaskD"
             width={590}
             height={598}
             priority

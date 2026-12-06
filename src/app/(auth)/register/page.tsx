@@ -32,7 +32,7 @@ export default function RegisterPage() {
       // if (!res.ok) throw new Error("Échec");
       await new Promise((resolve) => setTimeout(resolve, 800));
       console.log("register", data);
-      router.push("/");
+      router.push("/completer-profil");
     } catch {
       setError("Une erreur est survenue. Réessaie dans un instant.");
     } finally {
