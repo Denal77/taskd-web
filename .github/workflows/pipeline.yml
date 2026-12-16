@@ -1,0 +1,140 @@
+name: Pipeline frontend
+
+# Adapté du kit taskd-kit-ci : le front reste en npm.
+# Pull request vers develop ou main : "check" vérifie, rien n'est déployé.
+# Push sur develop : check puis déploiement dev. Push sur main : check puis déploiement prod.
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Adresses factices : le build n'appelle pas le backend
+      IDENTITY_URL: http://identity-service:3000
+      OFFER_URL: http://offer-service:3002
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Prerequisites (deploy.env, Dockerfile, Compose, secrets)
+        run: bash deploy/deploy.sh check
+      # Pas encore de script de test : étape ignorée tant que test:coverage n'existe pas
+      - name: Unit tests with coverage (si configurés)
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.['test:coverage']?0:1)"; then
+            npm run test:coverage
+          else
+            echo "::warning::Aucun script test:coverage dans package.json : tests du front non lancés"
+          fi
+      - name: Build
+        run: npm run build
+      - name: Build Docker image without pushing
+        run: docker build --tag taskd-check-frontend:ci .
+
+  deploy:
+    name: deploy
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: deploy-frontend-${{ github.ref_name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute deployment values
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then TARGET_ENV="prod"; else TARGET_ENV="dev"; fi
+          bash deploy/deploy.sh export "$TARGET_ENV" >> "$GITHUB_ENV"
+          source <(bash deploy/deploy.sh export "$TARGET_ENV")
+          echo "FRONT_IMAGE=${GROUPE}-frontend-${TARGET_ENV}:${COMMIT_SHA:0:7}" >> "$GITHUB_ENV"
+
+      - name: Prepare SSH access
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          for name in SSH_PRIVATE_KEY SSH_HOST SSH_USER; do
+            [[ -n "${!name}" ]] || { echo "::error::Le secret $name est absent (Settings, Secrets and variables, Actions)"; exit 1; }
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          {
+            echo "Host target"
+            echo "  HostName $SSH_HOST"
+            echo "  User $SSH_USER"
+            echo "  IdentityFile ~/.ssh/id_deploy"
+            echo "  BatchMode yes"
+            echo "  StrictHostKeyChecking accept-new"
+            echo "  ControlMaster auto"
+            echo "  ControlPath ~/.ssh/cm-%r@%h:%p"
+            echo "  ControlPersist 60"
+            echo "  ConnectTimeout 15"
+          } > ~/.ssh/config
+          chmod 600 ~/.ssh/config
+          echo "SSH_HOST_VALUE=${SSH_HOST}" >> "$GITHUB_ENV"
+
+      # Next grave ces adresses au build : ce sont les noms des services sur le réseau Docker partagé
+      - name: Build image
+        run: |
+          docker build \
+            --build-arg IDENTITY_URL=http://identity-service:3000 \
+            --build-arg OFFER_URL=http://offer-service:3002 \
+            --tag "$FRONT_IMAGE" .
+
+      - name: Send image and files to the server
+        run: |
+          ssh target "mkdir -p ~/$REMOTE_DIR"
+          docker save "$FRONT_IMAGE" | gzip | ssh target "gunzip | docker load"
+          scp deploy/compose.yml deploy/deploy.sh deploy/deploy.env "target:~/$REMOTE_DIR/"
+
+      - name: Deploy and check health on the server
+        run: ssh target "cd ~/$REMOTE_DIR && bash ./deploy.sh remote '$TARGET_ENV' '$FRONT_IMAGE'"
+
+      - name: Check that the port is reachable from the internet
+        run: |
+          for attempt in 1 2 3; do
+            if curl -fsS --max-time 10 "http://${SSH_HOST_VALUE}:${FRONT_PORT}${HEALTH_PATH}" > /dev/null; then
+              echo "Le port ${FRONT_PORT} répond depuis l'extérieur"; exit 0
+            fi
+            sleep 5
+          done
+          echo "::warning::Déploiement réussi, mais le port ${FRONT_PORT} ne répond pas depuis l'extérieur (pare-feu ?). Voir l'administrateur."
+
+      - name: Deployment summary
+        if: always()
+        run: |
+          {
+            echo "### Déploiement frontend ${TARGET_ENV}"
+            echo "- Adresse : http://${SSH_HOST_VALUE}:${FRONT_PORT}"
+            echo "- Image : \`${FRONT_IMAGE}\`"
+            echo "- Commit : \`${GITHUB_SHA:0:7}\`"
+            echo "- Résultat : ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"

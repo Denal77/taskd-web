@@ -67,9 +67,9 @@ className="h-[70px] w-[170px] object-contain"
             <h3 className="font-bold mb-6">Termes</h3>
             <ul className="space-y-4 text-gray-300 text-sm">
               <li><a href="#" className="hover:text-white transition">Confidentialité et sécurité</a></li>
-              <li><a href="#" className="hover:text-white transition">Conditions d'utilisations</a></li>
+              <li><a href="#" className="hover:text-white transition">Conditions d&apos;utilisations</a></li>
               <li><a href="#" className="hover:text-white transition">Informations supplémentaires</a></li>
-              <li><a href="#" className="hover:text-white transition">Devis d'échange</a></li>
+              <li><a href="#" className="hover:text-white transition">Devis d&apos;échange</a></li>
             </ul>
           </div>
 

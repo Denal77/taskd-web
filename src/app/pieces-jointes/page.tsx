@@ -15,6 +15,7 @@ export default function PiecesJointesPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture du navigateur (sessionStorage, URL) après le montage, pour éviter un écart d'hydratation
     setFiles(getPendingFiles());
   }, []);
 

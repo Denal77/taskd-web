@@ -135,6 +135,7 @@ export default function CollaborateurPage() {
     const t = q.get("task");
     const c = q.get("collab");
     if (!t || !c) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture du navigateur (sessionStorage, URL) après le montage, pour éviter un écart d'hydratation
       setErreur("Candidat introuvable : ouvrez ce profil depuis la liste des candidats.");
       return;
     }
@@ -406,7 +407,7 @@ export default function CollaborateurPage() {
                     <div className="mt-1 flex items-center gap-2 text-[12px]">
                       <Etoiles note={personne.note} />
                       <span className="text-[#999]">
-                        09 : 27 Aujourd'hui
+                        09 : 27 Aujourd&apos;hui
                       </span>
                     </div>
 

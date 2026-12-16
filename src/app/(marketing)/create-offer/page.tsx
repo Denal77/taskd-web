@@ -65,7 +65,7 @@ export default function CreateOfferPage() {
           {/* Formulaire */}
           <div className="w-full">
             <label className="mb-2 block text-sm font-semibold text-gray-700">
-              Nom de l'offre
+              Nom de l&apos;offre
             </label>
 
             <input

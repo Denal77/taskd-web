@@ -21,9 +21,9 @@ export default function FelicitationOffrePage() {
         </h1>
 
         <p className="mt-4 text-[16px] leading-[1.6] text-[#999] md:text-[18px]">
-          Vous venez d'être sélectionné par
+          Vous venez d&apos;être sélectionné par
           <br />
-          <strong className="text-[#333]">KAKPA Karis</strong> pour l'offre
+          <strong className="text-[#333]">KAKPA Karis</strong> pour l&apos;offre
           <br />
           <strong className="text-[#079bd3]">
             Conception de site Web

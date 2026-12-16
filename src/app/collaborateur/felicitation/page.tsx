@@ -35,7 +35,7 @@ export default function FelicitationCollaborateurPage() {
         </h1>
 
         <p className="mt-3 text-center text-[16px] leading-[24px] text-[#888]">
-          Vous venez d'ajouter un collaborateur à votre niche de travail
+          Vous venez d&apos;ajouter un collaborateur à votre niche de travail
         </p>
 
         <Link

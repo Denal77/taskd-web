@@ -31,7 +31,7 @@ export default function PasserQuizPage() {
 
             <p className="mb-7 text-[16px] leading-[1.7] text-[#222]">
               Quel est le terme de réseautage utilisé à la fois pour désigner
-              les répéteurs multiports et un dispositif au centre d'un réseau
+              les répéteurs multiports et un dispositif au centre d&apos;un réseau
               à topologie en étoile?
             </p>
 

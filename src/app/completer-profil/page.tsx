@@ -65,7 +65,7 @@ export default function CompleterProfilPage() {
 
           <p className="mt-2 max-w-[390px] text-[15px] leading-[1.4] text-[#888]">
             Compléter votre profil vous permettra de vous positionner auprès
-            d'un collègue de tâche
+            d&apos;un collègue de tâche
           </p>
 
           <div className="mt-8 w-full max-w-[540px]">

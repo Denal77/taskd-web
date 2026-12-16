@@ -34,7 +34,7 @@ export default function Home() {
           <div className="relative z-10 max-w-2xl px-7 py-12 text-white md:px-16">
 
             <h1 className="text-3xl font-extrabold leading-tight md:text-5xl">
-              Déléguez facilement les tâches n'importe quand et n'importe où
+              Déléguez facilement les tâches n&apos;importe quand et n&apos;importe où
             </h1>
 
             <p className="mt-5 text-sm text-gray-200 md:text-base">

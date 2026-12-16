@@ -33,7 +33,7 @@ export default function ScorePage() {
             <p>Le score est en pourcentage.</p>
             <p>
               Si votre score dépasse 50% des résultats, vous avez de fortes
-              chances d'être recruté. L'offre vous fera un retour si vous
+              chances d&apos;être recruté. L&apos;offre vous fera un retour si vous
               êtes sélectionné dans tous les cas.
             </p>
           </div>
@@ -43,7 +43,7 @@ export default function ScorePage() {
               href="/"
               className="flex h-[50px] flex-1 items-center justify-center rounded-[5px] border border-[#8acde5] px-4 text-[14px] font-medium text-[#078fc3] transition hover:bg-[#edf9fd]"
             >
-              Retour à l'accueil
+              Retour à l&apos;accueil
             </Link>
 
             <Link
