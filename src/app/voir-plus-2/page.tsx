@@ -2,8 +2,16 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import DashboardNavbar from "@/components/DashboardNavbar";
 import Footer from "@/components/Footer";
+import { browseTasks, getPublicTask } from "@/services/task.service";
+import { applyToTask } from "@/services/application.service";
+import { getPublicFileLink, toProxyUrl } from "@/services/upload.service";
+import { getApiErrorMessage, isUnauthenticated } from "@/services/errors";
+import { formatBudget, formatDate } from "@/lib/format";
+import type { PublicTaskDetail } from "@/types/task";
 
 const avis = [
   {
@@ -32,11 +40,7 @@ const avis = [
   },
 ];
 
-const piecesJointes = [
-  "Fichier_de_l'avenir.jpg",
-  "affiche_moi.jpg",
-  "project_brief.jpg",
-];
+// Les avis ci-dessus restent des exemples : le backend n'a pas encore de route pour les avis.
 
 function Etoiles({ note }: { note: number }) {
   return (
@@ -54,6 +58,51 @@ function Etoiles({ note }: { note: number }) {
 }
 
 export default function VoirPlusDeuxPage() {
+  const router = useRouter();
+  const [tache, setTache] = useState<PublicTaskDetail | null>(null);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  // Détail d'une tâche publiée : /voir-plus-2?task=<id> (sinon la plus récente)
+  useEffect(() => {
+    const taskId = new URLSearchParams(window.location.search).get("task");
+    const load = taskId
+      ? getPublicTask(taskId)
+      : browseTasks().then((page) => {
+          if (!page.items[0]) throw new Error("Aucune tâche publiée pour le moment.");
+          return getPublicTask(page.items[0].id);
+        });
+    load.then(setTache).catch((err) => {
+      if (isUnauthenticated(err)) router.push("/login");
+      else setError(err instanceof Error && !("status" in err) ? err.message : getApiErrorMessage(err));
+    });
+  }, [router]);
+
+  async function postuler() {
+    if (!tache) return;
+    setMessage("");
+    setError("");
+    try {
+      await applyToTask(tache.id);
+      setTache({ ...tache, myApplicationStatus: "sent" });
+      if (tache.quiz.hasQuiz) router.push("/quiz-test");
+      else setMessage("Votre candidature a été prise en compte.");
+    } catch (err) {
+      if (isUnauthenticated(err)) return router.push("/login");
+      setError(getApiErrorMessage(err));
+    }
+  }
+
+  async function telecharger(fileId: string) {
+    if (!tache) return;
+    try {
+      const { url } = await getPublicFileLink(tache.id, fileId);
+      window.open(toProxyUrl(url), "_blank");
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    }
+  }
+
   return (
     <>
       <DashboardNavbar active="offres" />
@@ -79,7 +128,7 @@ export default function VoirPlusDeuxPage() {
                 <div className="relative h-[112px] w-[112px] shrink-0 overflow-hidden rounded-[9px]">
                   <Image
                     src="/Conception Web.png"
-                    alt="Conception Web"
+                    alt={tache?.name ?? "Tâche"}
                     fill
                     sizes="86px"
                     className="object-cover"
@@ -88,15 +137,11 @@ export default function VoirPlusDeuxPage() {
 
                 <div className="min-w-0 flex-1">
                   <h1 className="text-[23px] font-bold text-[#171717]">
-                    Conception de site web
+                    {tache?.name ?? ""}
                   </h1>
 
                   <p className="mt-2 text-[15px] leading-[1.7] text-[#777]">
-                    Lorem ipsum dolor sit amet, consectetur adipiscing elit.
-                    Ac augue ut adipiscing est magna turpis praesent volutpat.
-                    Amet, id eget aenean viverra a pulvinar. Eu varius sed ut
-                    libero ut bibendum. Lorem ipsum dolor sit amet,
-                    consectetur adipiscing elit.
+                    {tache?.description ?? ""}
                   </p>
 
                   <h2 className="mt-7 text-[16px] font-bold text-[#222]">
@@ -104,18 +149,12 @@ export default function VoirPlusDeuxPage() {
                   </h2>
 
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {[
-                      "Web Design",
-                      "Java",
-                      "Marketing",
-                      "DevOps",
-                      "Développement mobile",
-                    ].map((tag) => (
+                    {(tache?.skills ?? []).map((tag) => (
                       <span
-                        key={tag}
+                        key={tag.id}
                         className="rounded-full bg-[#f1f1f1] px-4 py-2 text-[12px] text-[#444]"
                       >
-                        {tag}
+                        {tag.name}
                       </span>
                     ))}
                   </div>
@@ -130,7 +169,7 @@ export default function VoirPlusDeuxPage() {
                     Délégueur de tâche
                   </p>
                   <p className="ml-6 mt-2 text-[14px] font-bold text-[#222]">
-                    JAGOU Karis
+                    {tache?.delegator ? `${tache.delegator.lastName} ${tache.delegator.firstName}` : "—"}
                   </p>
                 </div>
 
@@ -140,7 +179,7 @@ export default function VoirPlusDeuxPage() {
                     Budget
                   </p>
                   <p className="ml-6 mt-2 whitespace-nowrap text-[14px] font-bold text-[#222]">
-                    XOF 30000 - 60000
+                    {tache ? formatBudget(tache.budget) : "—"}
                   </p>
                 </div>
 
@@ -150,20 +189,30 @@ export default function VoirPlusDeuxPage() {
                     Deadline de tâche
                   </p>
                   <p className="ml-6 mt-2 whitespace-nowrap text-[14px] font-bold text-[#222]">
-                    15 Janvier 2023
+                    {formatDate(tache?.deadline)}
                   </p>
                 </div>
               </div>
             </div>
 
             <div className="mt-5 flex justify-center md:justify-start md:pl-[104px]">
-              <Link
-                href="/quiz-test"
-                className="flex h-[46px] min-w-[160px] items-center justify-center rounded-[5px] bg-[#079bd3] px-6 text-[14px] font-semibold text-white transition hover:bg-[#067eae]"
+              <button
+                type="button"
+                onClick={postuler}
+                disabled={!tache || tache.myApplicationStatus !== null}
+                className="flex h-[46px] min-w-[160px] items-center justify-center rounded-[5px] bg-[#079bd3] px-6 text-[14px] font-semibold text-white disabled:opacity-60 transition hover:bg-[#067eae]"
               >
-                Postuler
-              </Link>
+                {tache?.myApplicationStatus ? "Candidature envoyée" : "Postuler"}
+              </button>
             </div>
+            {(message || error) && (
+              <p
+                role={error ? "alert" : "status"}
+                className={`mt-4 text-center text-[13px] md:pl-[104px] md:text-left ${error ? "text-red-600" : "text-[#079bd3]"}`}
+              >
+                {error || message}
+              </p>
+            )}
           </section>
 
           {/* AVIS ET PIÈCES JOINTES */}
@@ -177,9 +226,9 @@ export default function VoirPlusDeuxPage() {
                 </h2>
 
                 <div className="flex items-center gap-2 text-[14px]">
-                  <span className="text-[#555]">54 avis</span>
+                  <span className="text-[#555]">{tache?.delegator?.reviewCount ?? 0} avis</span>
                   <span className="text-[#F5B900]">★</span>
-                  <strong className="text-[#222]">4.0</strong>
+                  <strong className="text-[#222]">{tache?.delegator?.averageRating?.toFixed(1) ?? "-"}</strong>
                 </div>
               </div>
 
@@ -256,16 +305,19 @@ export default function VoirPlusDeuxPage() {
               </div>
 
               <div className="space-y-4 pt-5">
-                {piecesJointes.map((fichier) => (
-                  <a
-                    key={fichier}
-                    href={`/pieces-jointes/${encodeURIComponent(fichier)}`}
-                    download={fichier}
-                    className="flex items-center justify-between gap-3"
-                    aria-label={`Télécharger ${fichier}`}
+                {tache && tache.files.length === 0 && (
+                  <p className="text-[13px] text-[#999]">Aucune pièce jointe.</p>
+                )}
+                {(tache?.files ?? []).map((fichier) => (
+                  <button
+                    key={fichier.id}
+                    type="button"
+                    onClick={() => telecharger(fichier.id)}
+                    className="flex w-full items-center justify-between gap-3"
+                    aria-label={`Télécharger ${fichier.name}`}
                   >
                     <span className="truncate text-[14px] font-semibold text-[#079bd3]">
-                      {fichier}
+                      {fichier.name}
                     </span>
                     <Image
                       src="/Download 1.svg"
@@ -274,7 +326,7 @@ export default function VoirPlusDeuxPage() {
                       height={16}
                       className="shrink-0"
                     />
-                  </a>
+                  </button>
                 ))}
               </div>
             </section>

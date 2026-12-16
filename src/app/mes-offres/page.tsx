@@ -1,37 +1,47 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import DashboardNavbar from "@/components/DashboardNavbar";
 import Footer from "@/components/Footer";
+import { getMyOffers } from "@/services/offer.service";
+import { getApiErrorMessage, isUnauthenticated } from "@/services/errors";
+import { formatBudget, formatDate } from "@/lib/format";
+import type { Offer } from "@/types/offer";
 
-const offres = [
-  { id: 1, image: "/N%201.png" },
-  { id: 2, image: "/N%202.png" },
-  { id: 3, image: "/N%203.png" },
-  { id: 4, image: "/N%204.png" },
-  { id: 5, image: "/N%205.png" },
-];
-
-const tags = [
-  "Web Design",
-  "Java",
-  "Marketing",
-  "DevOps",
-  "Développement mobile",
-];
+// Illustrations décoratives, attribuées en boucle aux cartes
+const images = ["/N%201.png", "/N%202.png", "/N%203.png", "/N%204.png", "/N%205.png"];
 
 export default function MesOffresPage() {
+  const router = useRouter();
   const [recherche, setRecherche] = useState("");
   const [voirPlus, setVoirPlus] = useState(false);
+  const [offres, setOffres] = useState<Offer[]>([]);
+  const [chargement, setChargement] = useState(true);
+  const [error, setError] = useState("");
 
-  const resultats = offres.filter(() =>
-    "conception de site web".includes(recherche.toLowerCase())
-  );
+  // GET /api/offer/me/offers?search=... (recherche à partir de 2 caractères)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setChargement(true);
+      getMyOffers({ search: recherche })
+        .then((page) => {
+          setOffres(page.items);
+          setError("");
+        })
+        .catch((err) => {
+          if (isUnauthenticated(err)) router.push("/login");
+          else setError(getApiErrorMessage(err));
+        })
+        .finally(() => setChargement(false));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [recherche, router]);
 
-  const affichees = voirPlus ? resultats : resultats.slice(0, 5);
+  const affichees = voirPlus ? offres : offres.slice(0, 5);
 
   return (
     <div className="min-h-screen bg-[#fafafa]">
@@ -72,7 +82,7 @@ export default function MesOffresPage() {
 
         {/* CARTES DES OFFRES */}
         <div className="space-y-[9px]">
-          {affichees.map((offre) => (
+          {affichees.map((offre, index) => (
             <article
               key={offre.id}
               className="grid min-h-[120px] grid-cols-1 items-center rounded-xl bg-white px-4 py-3 shadow-[0_2px_12px_rgba(0,0,0,0.025)] md:grid-cols-[minmax(0,1fr)_150px]"
@@ -81,7 +91,7 @@ export default function MesOffresPage() {
               <div className="flex min-w-0 items-center gap-3">
                 <div className="relative h-[65px] w-[65px] shrink-0 overflow-hidden rounded-md">
                   <Image
-                    src={offre.image}
+                    src={images[index % images.length]}
                     alt="Illustration de l'offre"
                     fill
                     sizes="65px"
@@ -91,18 +101,19 @@ export default function MesOffresPage() {
 
                 <div className="min-w-0">
                   <h2 className="mb-1 text-[15px] font-bold text-[#171717]">
-                    Conception de site web
+                    <Link href={`/voir-plus?offer=${offre.id}`} className="hover:text-[#079bd3]">
+                      {offre.name}
+                    </Link>
                   </h2>
 
-                  <p className="mb-2 max-w-[460px] text-[12px] leading-[1.5] text-[#777]">
-                    Lorem ipsum dolor sit amet, consectetur adipiscing elit.
-                    Ac augue ut adipiscing est magna turpis praesent volutpat
-                    pellentesque. Amet, id eget aenean viverra a pulvinar sed
-                    libero ut bibendum...
-                  </p>
+                  {offre.description && (
+                    <p className="mb-2 max-w-[460px] text-[12px] leading-[1.5] text-[#777]">
+                      {offre.description}
+                    </p>
+                  )}
 
                   <div className="flex flex-wrap gap-1.5">
-                    {tags.map((tag) => (
+                    {offre.skills.map((tag) => (
                       <span
                         key={tag}
                         className="rounded-full bg-[#f1f1f1] px-2.5 py-1 text-[10px] text-[#555]"
@@ -118,7 +129,7 @@ export default function MesOffresPage() {
               <div className="flex flex-col gap-3 md:pl-2">
                 <div className="flex items-center justify-between gap-2">
                   <p className="whitespace-nowrap text-[14px] font-bold text-[#222]">
-                    ◈ XOF 30000 - 60000
+                    ◈ {formatBudget(offre.budget)}
                   </p>
 
                   <button
@@ -135,7 +146,7 @@ export default function MesOffresPage() {
                     ◷ Deadline de tâche
                   </p>
                   <p className="pl-3 text-[12px] font-semibold text-[#222]">
-                    15 Janvier 2023
+                    {formatDate(offre.nearestDeadline)}
                   </p>
                 </div>
 
@@ -144,14 +155,20 @@ export default function MesOffresPage() {
                     ✓ Tâches disponibles:
                   </p>
                   <p className="pl-3 text-[12px] font-semibold text-[#222]">
-                    03
+                    {String(offre.taskCount).padStart(2, "0")}
                   </p>
                 </div>
               </div>
             </article>
           ))}
 
-          {affichees.length === 0 && (
+          {error && (
+            <p role="alert" className="py-4 text-center text-sm text-red-600">
+              {error}
+            </p>
+          )}
+
+          {!chargement && !error && affichees.length === 0 && (
             <p className="py-10 text-center text-sm text-gray-500">
               Aucune offre trouvée.
             </p>
@@ -160,12 +177,22 @@ export default function MesOffresPage() {
 
         {/* VOIR PLUS */}
         <div className="mt-7 mb-8 flex justify-center">
-          <Link
-            href="/voir-plus"
-            className="text-[14px] font-bold text-black underline"
-          >
-            Voir plus ...
-          </Link>
+          {offres.length > 5 && !voirPlus ? (
+            <button
+              type="button"
+              onClick={() => setVoirPlus(true)}
+              className="text-[14px] font-bold text-black underline"
+            >
+              Voir plus ...
+            </button>
+          ) : (
+            <Link
+              href="/voir-plus"
+              className="text-[14px] font-bold text-black underline"
+            >
+              Voir plus ...
+            </Link>
+          )}
         </div>
       </main>
 

@@ -2,44 +2,65 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import DashboardNavbar from "@/components/DashboardNavbar";
 import Footer from "@/components/Footer";
+import { getSkills } from "@/services/offer.service";
+import { browseTasks } from "@/services/task.service";
+import { applyToTask } from "@/services/application.service";
+import { getApiErrorMessage, isUnauthenticated } from "@/services/errors";
+import { formatBudget, formatDate } from "@/lib/format";
+import type { Skill } from "@/types/offer";
+import type { PublicTaskCard } from "@/types/task";
 
-const categories = [
-  "Web Design",
-  "Java",
-  "Marketing",
-  "DevOps",
-  "Développement mobile",
-  "Intelligence artificielle",
-  "Datascience",
-];
-
-const offres = [
-  { id: 1, titre: "Conception de site web", categorie: "Web Design" },
-  { id: 2, titre: "Conception de site web", categorie: "Web Design" },
-  { id: 3, titre: "Conception de site web", categorie: "Web Design" },
-  { id: 4, titre: "Conception de site web", categorie: "Web Design" },
-];
-
+// Vue collaborateur : tâches publiées (GET /api/offer/tasks) et candidature
 export default function MesOffresDeuxPage() {
+  const router = useRouter();
   const [recherche, setRecherche] = useState("");
-  const [categorieActive, setCategorieActive] = useState("Web Design");
+  // Catégories = référentiel des compétences (GET /api/offer/skills)
+  const [categories, setCategories] = useState<Skill[]>([]);
+  const [categorieActive, setCategorieActive] = useState("");
+  const [offresFiltrees, setOffresFiltrees] = useState<PublicTaskCard[]>([]);
+  const [chargement, setChargement] = useState(true);
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
 
-  const offresFiltrees = useMemo(() => {
-    return offres.filter((offre) => {
-      const correspondRecherche = offre.titre
-        .toLowerCase()
-        .includes(recherche.toLowerCase());
+  useEffect(() => {
+    getSkills().then(setCategories).catch(() => setCategories([]));
+  }, []);
 
-      const correspondCategorie =
-        !categorieActive || offre.categorie === categorieActive;
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setChargement(true);
+      browseTasks({ search: recherche, skillIds: categorieActive ? [categorieActive] : [] })
+        .then((page) => {
+          setOffresFiltrees(page.items);
+          setError("");
+        })
+        .catch((err) => {
+          if (isUnauthenticated(err)) router.push("/login");
+          else setError(getApiErrorMessage(err));
+        })
+        .finally(() => setChargement(false));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [recherche, categorieActive, router]);
 
-      return correspondRecherche && correspondCategorie;
-    });
-  }, [recherche, categorieActive]);
+  async function postuler(task: PublicTaskCard) {
+    setMessage("");
+    setError("");
+    try {
+      await applyToTask(task.id);
+      setOffresFiltrees((items) =>
+        items.map((item) => (item.id === task.id ? { ...item, myApplicationStatus: "sent" } : item))
+      );
+      setMessage("Votre candidature a été prise en compte.");
+    } catch (err) {
+      if (isUnauthenticated(err)) return router.push("/login");
+      setError(getApiErrorMessage(err));
+    }
+  }
 
   return (
     <>
@@ -80,20 +101,20 @@ export default function MesOffresDeuxPage() {
           <div className="mt-6 flex flex-wrap items-center gap-2">
             {categories.map((categorie) => (
               <button
-                key={categorie}
+                key={categorie.id}
                 type="button"
                 onClick={() =>
                   setCategorieActive(
-                    categorieActive === categorie ? "" : categorie
+                    categorieActive === categorie.id ? "" : categorie.id
                   )
                 }
                 className={`rounded-full px-3 py-1.5 text-[11px] transition ${
-                  categorieActive === categorie
+                  categorieActive === categorie.id
                     ? "bg-[#e9e9e9] font-bold text-[#222]"
                     : "bg-transparent text-[#444] hover:bg-[#eeeeee]"
                 }`}
               >
-                {categorie}
+                {categorie.name}
               </button>
             ))}
           </div>
@@ -120,36 +141,27 @@ export default function MesOffresDeuxPage() {
 
                     <div className="min-w-0 flex-1">
                       <h2 className="text-[16px] font-bold text-[#171717]">
-                        {offre.titre}
+                        {offre.name}
                       </h2>
 
                       <p className="mt-2 max-w-[540px] text-[13px] leading-[1.55] text-[#777]">
-                        Lorem ipsum dolor sit amet, consectetur adipiscing elit.
-                        Ac augue ut adipiscing est magna turpis praesent
-                        volutpat. Amet, id eget aenean viverra a pulvinar.
-                        Eu varius sed ut libero ut bibendum.
+                        {offre.description}
                       </p>
 
                       <div className="mt-3 flex flex-wrap gap-2">
-                        {[
-                          "Web Design",
-                          "Java",
-                          "Marketing",
-                          "DevOps",
-                          "Développement mobile",
-                        ].map((tag) => (
+                        {offre.skills.map((tag) => (
                           <span
-                            key={tag}
+                            key={tag.id}
                             className="rounded-full bg-[#f1f1f1] px-3 py-1 text-[10px] text-[#444]"
                           >
-                            {tag}
+                            {tag.name}
                           </span>
                         ))}
                       </div>
 
                       <div className="mt-5 flex flex-wrap gap-3">
                         <Link
-                          href="/voir-plus-2"
+                          href={`/voir-plus-2?task=${offre.id}`}
                           className="flex h-[39px] min-w-[135px] items-center justify-center rounded-[5px] border border-[#079bd3] px-5 text-[12px] font-medium text-[#079bd3] transition hover:bg-[#effaff]"
                         >
                           Voir plus
@@ -157,12 +169,11 @@ export default function MesOffresDeuxPage() {
 
                         <button
                           type="button"
-                          onClick={() =>
-                            setMessage("Votre candidature a été prise en compte.")
-                          }
-                          className="flex h-[39px] min-w-[135px] items-center justify-center rounded-[5px] bg-[#079bd3] px-5 text-[12px] font-semibold text-white transition hover:bg-[#067eae]"
+                          onClick={() => postuler(offre)}
+                          disabled={offre.myApplicationStatus !== null}
+                          className="flex h-[39px] min-w-[135px] items-center justify-center rounded-[5px] bg-[#079bd3] px-5 text-[12px] font-semibold text-white transition hover:bg-[#067eae] disabled:opacity-60"
                         >
-                          Postuler
+                          {offre.myApplicationStatus ? "Candidature envoyée" : "Postuler"}
                         </button>
                       </div>
                     </div>
@@ -172,7 +183,7 @@ export default function MesOffresDeuxPage() {
                   <div className="flex flex-col gap-5 pt-1 md:pl-3">
                     <div className="flex items-center gap-2 text-[14px] font-bold text-[#202020]">
                       <span className="text-[15px]">♧</span>
-                      XOF 30000 - 60000
+                      {formatBudget(offre.budget)}
                     </div>
 
                     <div>
@@ -181,7 +192,7 @@ export default function MesOffresDeuxPage() {
                         Deadline de tâche
                       </p>
                       <p className="ml-5 mt-1 text-[12px] font-semibold text-[#252525]">
-                        15 Janvier 2023
+                        {formatDate(offre.deadline)}
                       </p>
                     </div>
 
@@ -191,14 +202,14 @@ export default function MesOffresDeuxPage() {
                         Délégueur de tâche
                       </p>
                       <p className="ml-5 mt-1 text-[12px] font-semibold text-[#252525]">
-                        15 Janvier 2023
+                        {offre.delegator ? `${offre.delegator.firstName} ${offre.delegator.lastName}` : "—"}
                       </p>
                     </div>
                   </div>
                 </article>
               ))}
 
-              {offresFiltrees.length === 0 && (
+              {!chargement && offresFiltrees.length === 0 && (
                 <p className="rounded-lg bg-white px-6 py-10 text-center text-[14px] text-gray-500">
                   Aucune offre trouvée.
                 </p>
@@ -224,6 +235,12 @@ export default function MesOffresDeuxPage() {
           {message && (
             <p className="mt-5 text-center text-[13px] text-[#079bd3]">
               {message}
+            </p>
+          )}
+
+          {error && (
+            <p role="alert" className="mt-5 text-center text-[13px] text-red-600">
+              {error}
             </p>
           )}
         </div>

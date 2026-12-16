@@ -1,41 +1,83 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-
-const suggestions = [
-  "Web Design",
-  "Java",
-  "Marketing",
-  "DevOps",
-  "Arduino",
-  "IA",
-  "Développement mobile",
-];
+import { getSkills } from "@/services/offer.service";
+import { createTask } from "@/services/task.service";
+import { uploadTaskFile } from "@/services/upload.service";
+import { getPendingFiles, readDraft, setPendingFiles, writeDraft } from "@/services/offer-draft";
+import { getApiErrorMessage, isUnauthenticated } from "@/services/errors";
+import type { Skill } from "@/types/offer";
+import type { RequiredLevel } from "@/types/task";
 
 export default function CompetencesPage() {
-  const [competences, setCompetences] = useState([
-    "Web Design",
-    "UX/UI Design",
-  ]);
-  const [niveau, setNiveau] = useState("Expert");
+  const router = useRouter();
+  // Référentiel des compétences : GET /api/offer/skills
+  const [suggestions, setSuggestions] = useState<Skill[]>([]);
+  const [competences, setCompetences] = useState<Skill[]>([]);
+  const [niveau, setNiveau] = useState<RequiredLevel>("expert");
   const [budgetMin, setBudgetMin] = useState("30000");
   const [budgetMax, setBudgetMax] = useState("60000");
+  // La devise est celle de l'offre (choisie à la création de l'offre)
   const [devise, setDevise] = useState("XOF");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const ajouterCompetence = (competence: string) => {
-    if (!competences.includes(competence)) {
+  useEffect(() => {
+    const draft = readDraft();
+    if (draft.currency) setDevise(draft.currency);
+    getSkills()
+      .then(setSuggestions)
+      .catch((err) => {
+        if (isUnauthenticated(err)) router.push("/login");
+        else setError(getApiErrorMessage(err));
+      });
+  }, [router]);
+
+  const ajouterCompetence = (competence: Skill) => {
+    if (!competences.some((c) => c.id === competence.id) && competences.length < 8) {
       setCompetences([...competences, competence]);
     }
   };
 
-  const supprimerCompetence = (competence: string) => {
-    setCompetences(competences.filter((item) => item !== competence));
+  const supprimerCompetence = (competence: Skill) => {
+    setCompetences(competences.filter((item) => item.id !== competence.id));
   };
+
+  // Crée la tâche (POST /me/offers/:offerId/tasks), puis envoie les pièces jointes
+  async function suivant() {
+    setError("");
+    const draft = readDraft();
+    if (!draft.offerId || !draft.step1) {
+      setError("Reprends depuis l'étape Tâches.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const task = await createTask(draft.offerId, {
+        ...draft.step1,
+        skillIds: competences.map((c) => c.id),
+        requiredLevel: niveau,
+        budget: { min: Number(budgetMin), max: Number(budgetMax) },
+      });
+      writeDraft({ taskId: task.id });
+      for (const file of getPendingFiles()) {
+        await uploadTaskFile(draft.offerId, task.id, file);
+      }
+      setPendingFiles([]);
+      router.push("/tests");
+    } catch (err) {
+      if (isUnauthenticated(err)) return router.push("/login");
+      setError(getApiErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#fafafa]">
@@ -113,16 +155,16 @@ export default function CompetencesPage() {
               <div className="flex min-h-[48px] flex-wrap items-center gap-2 rounded-[6px] border border-[#159bd4] px-3 py-2">
                 {competences.map((competence) => (
                   <span
-                    key={competence}
+                    key={competence.id}
                     className="flex items-center gap-2 rounded-[4px] bg-[#f4f7f9] px-3 py-2 text-[13px] text-[#333]"
                   >
-                    {competence}
+                    {competence.name}
 
                     <button
                       type="button"
                       onClick={() => supprimerCompetence(competence)}
                       className="text-[17px] text-gray-500 hover:text-red-500"
-                      aria-label={`Supprimer ${competence}`}
+                      aria-label={`Supprimer ${competence.name}`}
                     >
                       ×
                     </button>
@@ -132,14 +174,16 @@ export default function CompetencesPage() {
 
               {/* SUGGESTIONS */}
               <div className="mt-4 flex flex-wrap gap-2">
-                {suggestions.map((suggestion) => (
+                {suggestions
+                  .filter((s) => !competences.some((c) => c.id === s.id))
+                  .map((suggestion) => (
                   <button
-                    key={suggestion}
+                    key={suggestion.id}
                     type="button"
                     onClick={() => ajouterCompetence(suggestion)}
                     className="rounded-full bg-[#f3f4f5] px-3 py-2 text-[12px] text-[#333] transition hover:bg-[#e3f4fc]"
                   >
-                    {suggestion}
+                    {suggestion.name}
                   </button>
                 ))}
               </div>
@@ -153,12 +197,13 @@ export default function CompetencesPage() {
 
               <select
                 value={niveau}
-                onChange={(e) => setNiveau(e.target.value)}
+                onChange={(e) => setNiveau(e.target.value as RequiredLevel)}
                 className="h-[45px] w-full rounded-[6px] border border-[#d8d8d8] bg-white px-3 text-[14px] text-[#222] outline-none focus:border-[#159bd4]"
               >
-                <option value="Débutant">Débutant</option>
-                <option value="Intermédiaire">Intermédiaire</option>
-                <option value="Expert">Expert</option>
+                <option value="beginner">Débutant</option>
+                <option value="intermediate">Intermédiaire</option>
+                <option value="confirmed">Confirmé</option>
+                <option value="expert">Expert</option>
               </select>
             </div>
 
@@ -172,6 +217,8 @@ export default function CompetencesPage() {
                 <select
                   value={devise}
                   onChange={(e) => setDevise(e.target.value)}
+                  disabled
+                  title="Devise de l'offre"
                   className="h-[42px] rounded-[5px] bg-[#505050] px-3 text-[13px] font-semibold text-white outline-none"
                 >
                   <option value="XOF">XOF</option>
@@ -204,9 +251,15 @@ export default function CompetencesPage() {
               </span>
 
               <span className="text-[16px] font-extrabold text-[#10213b]">
-                {devise} 15000 - 25000
+                {devise} {budgetMin} - {budgetMax}
               </span>
             </div>
+
+            {error && (
+              <p role="alert" className="mb-4 text-sm text-red-600">
+                {error}
+              </p>
+            )}
 
             {/* BOUTONS DE NAVIGATION */}
             <div className="flex items-center gap-3">
@@ -217,12 +270,14 @@ export default function CompetencesPage() {
                 Précédent
               </Link>
 
-              <Link
-                href="/tests"
-                className="flex h-[43px] flex-1 items-center justify-center rounded-[6px] bg-[#0799d8] text-[14px] font-semibold text-white transition hover:bg-[#087fb5]"
+              <button
+                type="button"
+                onClick={suivant}
+                disabled={loading}
+                className="flex h-[43px] flex-1 items-center justify-center rounded-[6px] bg-[#0799d8] text-[14px] font-semibold text-white transition hover:bg-[#087fb5] disabled:opacity-60"
               >
-                Suivant
-              </Link>
+                {loading ? "Enregistrement..." : "Suivant"}
+              </button>
             </div>
           </div>
         </section>

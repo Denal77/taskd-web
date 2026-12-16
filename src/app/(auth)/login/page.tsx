@@ -4,6 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import {
+  login,
+  getAuthErrorMessage,
+} from "@/services/auth.service";
 
 const inputClass =
   "h-12 w-full rounded-md border border-[#e0e0e0] bg-white px-5 text-[13px] text-[#1e1e1e] outline-none transition placeholder:text-gray-400 focus:border-[#008fe5] focus:ring-1 focus:ring-[#008fe5]";
@@ -20,21 +24,22 @@ export default function LoginPage() {
     setError("");
     setLoading(true);
 
-    const data = Object.fromEntries(new FormData(e.currentTarget));
+    const form = new FormData(e.currentTarget);
 
     try {
-      // TODO: appeler ton API ici
-      // const res = await fetch("/api/auth/login", {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify(data),
-      // });
-      // if (!res.ok) throw new Error("Identifiants incorrects");
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      console.log("login", data);
-      router.push("/");
-    } catch {
-      setError("Identifiants incorrects ou erreur de connexion.");
+      const user = await login({
+        identifier: String(form.get("identifiant") || "").trim(),
+        password: String(form.get("password") || ""),
+      });
+
+      if (user.roles.includes("delegator")) {
+        router.push("/mes-offres");
+      } else {
+        // Collaborateur : liste des tâches publiées
+        router.push("/mes-offres-2");
+      }
+    } catch (err) {
+      setError(getAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -72,7 +77,6 @@ export default function LoginPage() {
 
         {/* ============ Illustration + carte ============ */}
         <div className="mt-6 grid items-center gap-10 md:grid-cols-2 md:gap-[3%]">
-          {/* L'image a le même fond (#fafafa) que la page */}
           <Image
             src="/New.png"
             alt="Illustration de connexion TaskD"

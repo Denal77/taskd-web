@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { register, getAuthErrorMessage, type UserRole } from "@/services/auth.service";
 
 const inputClass =
   "h-12 w-full rounded-md border border-[#e0e0e0] bg-white px-5 text-[13px] text-[#1e1e1e] outline-none transition placeholder:text-gray-400 focus:border-[#008fe5] focus:ring-1 focus:ring-[#008fe5]";
@@ -20,21 +21,27 @@ export default function RegisterPage() {
     setError("");
     setLoading(true);
 
-    const data = Object.fromEntries(new FormData(e.currentTarget));
+    const form = new FormData(e.currentTarget);
 
     try {
-      // TODO: appeler ton API ici
-      // const res = await fetch("/api/auth/register", {
-      //   method: "POST",
-      //   headers: { "Content-Type": "application/json" },
-      //   body: JSON.stringify(data),
-      // });
-      // if (!res.ok) throw new Error("Échec");
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      console.log("register", data);
-      router.push("/completer-profil");
-    } catch {
-      setError("Une erreur est survenue. Réessaie dans un instant.");
+      const user = await register({
+        lastName: String(form.get("nom") || "").trim(),
+        firstName: String(form.get("prenoms") || "").trim(),
+        phoneNumber: String(form.get("telephone") || "").replace(/\s/g, ""),
+        email: String(form.get("email") || "").trim(),
+        profession: String(form.get("profession") || "").trim(),
+        password: String(form.get("password") || ""),
+        acceptCgu: true,
+        role: String(form.get("role")) as UserRole,
+      });
+
+      if (user.roles.includes("collaborator")) {
+        router.push("/completer-profil");
+      } else {
+        router.push("/mes-offres");
+      }
+    } catch (err) {
+      setError(getAuthErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -43,7 +50,6 @@ export default function RegisterPage() {
   return (
     <main className="min-h-screen bg-[#fafafa]">
       <div className="mx-auto grid max-w-6xl items-start gap-10 px-6 py-12 md:grid-cols-2 md:gap-[7%]">
-        {/* ============ Colonne gauche ============ */}
         <div>
           <Link
             href="/"
@@ -71,7 +77,6 @@ export default function RegisterPage() {
             Bénéficiez de toutes les honneurs dont vous avez besoin
           </p>
 
-          {/* L'image a le même fond (#fafafa) que la page */}
           <Image
             src="/rocket.jpeg"
             alt="Illustration : un personnage sur une fusée"
@@ -82,15 +87,11 @@ export default function RegisterPage() {
           />
         </div>
 
-        {/* ============ Carte du formulaire ============ */}
         <div className="rounded-[28px] bg-white px-6 py-9 shadow-[0_4px_30px_rgba(0,0,0,0.05)] sm:px-14">
-          <form onSubmit={handleSubmit} className="space-y-11">
-            {/* Nom + Prénoms */}
+          <form onSubmit={handleSubmit} className="space-y-8">
             <div className="grid grid-cols-2 gap-3.5">
               <div>
-                <label htmlFor="nom" className={labelClass}>
-                  Nom
-                </label>
+                <label htmlFor="nom" className={labelClass}>Nom</label>
                 <input
                   id="nom"
                   name="nom"
@@ -103,9 +104,7 @@ export default function RegisterPage() {
                 />
               </div>
               <div>
-                <label htmlFor="prenoms" className={labelClass}>
-                  Prénoms
-                </label>
+                <label htmlFor="prenoms" className={labelClass}>Prénoms</label>
                 <input
                   id="prenoms"
                   name="prenoms"
@@ -119,9 +118,7 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label htmlFor="telephone" className={labelClass}>
-                Téléphone
-              </label>
+              <label htmlFor="telephone" className={labelClass}>Téléphone</label>
               <input
                 id="telephone"
                 name="telephone"
@@ -134,9 +131,7 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label htmlFor="email" className={labelClass}>
-                Email
-              </label>
+              <label htmlFor="email" className={labelClass}>Email</label>
               <input
                 id="email"
                 name="email"
@@ -149,9 +144,7 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label htmlFor="profession" className={labelClass}>
-                Profession
-              </label>
+              <label htmlFor="profession" className={labelClass}>Profession</label>
               <input
                 id="profession"
                 name="profession"
@@ -164,9 +157,7 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label htmlFor="password" className={labelClass}>
-                Mot de passe
-              </label>
+              <label htmlFor="password" className={labelClass}>Mot de passe</label>
               <input
                 id="password"
                 name="password"
@@ -177,6 +168,44 @@ export default function RegisterPage() {
                 placeholder="8 caractères minimum"
                 className={inputClass}
               />
+            </div>
+
+            <div>
+              <p className={labelClass}>Je souhaite m'inscrire en tant que :</p>
+              <div className="space-y-3 text-sm text-[#1e1e1e]">
+                <label className="flex cursor-pointer items-center gap-3">
+                  <input
+                    type="radio"
+                    name="role"
+                    value="delegator"
+                    required
+                    className="h-4 w-4 accent-[#008fe5]"
+                  />
+                  Délégueur
+                </label>
+                <label className="flex cursor-pointer items-center gap-3">
+                  <input
+                    type="radio"
+                    name="role"
+                    value="collaborator"
+                    required
+                    className="h-4 w-4 accent-[#008fe5]"
+                  />
+                  Collaborateur
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <label className="flex cursor-pointer items-start gap-3 text-[13px] text-gray-600">
+                <input
+                  type="checkbox"
+                  name="cgu"
+                  required
+                  className="mt-1 h-4 w-4 accent-[#008fe5]"
+                />
+                <span>J'accepte les conditions générales d'utilisation (CGU).</span>
+              </label>
             </div>
 
             <div>

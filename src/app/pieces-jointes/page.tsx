@@ -1,25 +1,48 @@
 
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getPendingFiles, setPendingFiles } from "@/services/offer-draft";
+import { ACCEPTED_FILES, MAX_FILE_SIZE } from "@/services/upload.service";
 
+// Les fichiers sont gardés en mémoire et envoyés au backend à l'étape
+// Compétences, juste après la création de la tâche (un fichier se rattache à une tâche existante).
 export default function PiecesJointesPage() {
   const [files, setFiles] = useState<File[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setFiles(getPendingFiles());
+  }, []);
+
+  useEffect(() => {
+    setPendingFiles(files);
+  }, [files]);
 
   const handleFileChange = (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
     const selectedFiles = event.target.files;
+    setError("");
 
     if (selectedFiles) {
-      setFiles((previousFiles) => [
-        ...previousFiles,
-        ...Array.from(selectedFiles),
-      ]);
+      const allowed = ACCEPTED_FILES.split(",");
+      const valid = Array.from(selectedFiles).filter((file) => {
+        const ext = "." + (file.name.split(".").pop() || "").toLowerCase();
+        if (!allowed.includes(ext)) {
+          setError(`${file.name} : type refusé (jpg, png, pdf, docx, ppt, pptx).`);
+          return false;
+        }
+        if (file.size > MAX_FILE_SIZE) {
+          setError(`${file.name} : 30 Mo maximum.`);
+          return false;
+        }
+        return true;
+      });
+      setFiles((previousFiles) => [...previousFiles, ...valid].slice(0, 10));
     }
 
     event.target.value = "";
@@ -107,7 +130,7 @@ export default function PiecesJointesPage() {
               <input
                 type="file"
                 multiple
-                accept=".jpg,.jpeg,.png,.pdf,.doc,.docx,.ppt,.pptx"
+                accept={ACCEPTED_FILES}
                 className="hidden"
                 onChange={handleFileChange}
               />
@@ -120,45 +143,11 @@ export default function PiecesJointesPage() {
 
             <div className="max-h-[280px] space-y-4 overflow-y-auto pr-2">
 
-              {/* IMAGES ORIGINALES P 1, P 2 ET P 3 */}
-              {[
-                { id: 1, image: "/P%201.png" },
-                { id: 2, image: "/P%202.png" },
-                { id: 3, image: "/P%203.png" },
-              ].map((file) => (
-                <div
-                  key={file.id}
-                  className="flex items-center gap-4 rounded-lg bg-gray-50 p-4"
-                >
-
-                  <Image
-                    src={file.image}
-                    alt={`Pièce jointe ${file.id}`}
-                    width={60}
-                    height={60}
-                    className="h-16 w-16 shrink-0 rounded-lg object-contain"
-                  />
-
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-semibold text-gray-800 md:text-[16px]">
-                      Container de contenu.jpg
-                    </p>
-
-                    <p className="mt-1 text-[14px] text-gray-400">
-                      30 mo
-                    </p>
-
-                    <div className="mt-3 h-[4px] rounded-full bg-gray-200">
-                      <div className="h-full w-2/3 rounded-full bg-sky-500"></div>
-                    </div>
-                  </div>
-
-                  <span className="text-2xl text-red-500">
-                    ×
-                  </span>
-
-                </div>
-              ))}
+              {files.length === 0 && (
+                <p className="py-10 text-center text-[14px] text-gray-400">
+                  Aucun fichier ajouté (facultatif, 10 fichiers maximum).
+                </p>
+              )}
 
               {/* FICHIERS AJOUTÉS */}
               {files.map((file, index) => (
@@ -198,6 +187,12 @@ export default function PiecesJointesPage() {
               ))}
 
             </div>
+
+            {error && (
+              <p role="alert" className="mt-4 text-sm text-red-600">
+                {error}
+              </p>
+            )}
 
             {/* NAVIGATION ENTRE LES ÉTAPES */}
             <div className="mt-9 flex items-center justify-between gap-4">

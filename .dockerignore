@@ -1,0 +1,8 @@
+# Ne pas envoyer ces dossiers dans l'image (dépendances Windows, build local, secrets)
+node_modules
+.next
+.git
+.env*
+*.tsbuildinfo
+npm-debug.log*
+pnpm-lock.yaml

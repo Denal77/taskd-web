@@ -5,6 +5,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { publishTask } from "@/services/task.service";
+import { clearDraft, readDraft } from "@/services/offer-draft";
+import { getApiErrorMessage, isUnauthenticated } from "@/services/errors";
 
 type Reponse = {
   id: number;
@@ -35,6 +38,30 @@ export default function TestPage() {
   ]);
 
   const [questionActive, setQuestionActive] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  // Publie la tâche créée à l'étape Compétences.
+  // Le quiz n'est pas encore enregistré : le backend n'a pas de route pour les questions.
+  async function terminer() {
+    setError("");
+    const { offerId, taskId } = readDraft();
+    if (!offerId || !taskId) {
+      router.push("/felicitation");
+      return;
+    }
+    setLoading(true);
+    try {
+      await publishTask(offerId, taskId);
+      clearDraft();
+      router.push("/felicitation");
+    } catch (err) {
+      if (isUnauthenticated(err)) return router.push("/login");
+      setError(getApiErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }
 
   const question = questions.find((q) => q.id === questionActive);
 
@@ -356,14 +383,21 @@ export default function TestPage() {
               </div>
             </div>
 
+            {error && (
+              <p role="alert" className="mt-5 text-right text-sm text-red-600">
+                {error}
+              </p>
+            )}
+
             {/* BOUTON TERMINER */}
             <div className="mt-7 flex justify-end">
               <button
                 type="button"
-                onClick={() => router.push("/felicitation")}
-                className="h-[45px] w-full rounded-[6px] bg-[#0799d8] px-8 text-[15px] font-semibold text-white transition hover:bg-[#087fb5] sm:w-[180px]"
+                onClick={terminer}
+                disabled={loading}
+                className="h-[45px] w-full rounded-[6px] bg-[#0799d8] px-8 text-[15px] font-semibold text-white transition hover:bg-[#087fb5] disabled:opacity-60 sm:w-[180px]"
               >
-                Terminer
+                {loading ? "Publication..." : "Terminer"}
               </button>
             </div>
           </div>

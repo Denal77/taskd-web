@@ -2,15 +2,42 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { createOffer } from "@/services/offer.service";
+import { clearDraft, writeDraft } from "@/services/offer-draft";
+import { getApiErrorMessage, isUnauthenticated } from "@/services/errors";
 
 export default function CreateOfferPage() {
+  const router = useRouter();
+  const [name, setName] = useState("");
   const [budget, setBudget] = useState("30000");
   const [additionalBudget, setAdditionalBudget] = useState("60000");
   const [currency, setCurrency] = useState("XOF");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  // Crée l'offre (POST /me/offers), garde son id puis passe à l'ajout de tâche
+  async function ajouterTache() {
+    setError("");
+    setLoading(true);
+    try {
+      const offer = await createOffer({
+        name: name.trim(),
+        budget: { currency, min: Number(budget), max: Number(additionalBudget) },
+      });
+      clearDraft();
+      writeDraft({ offerId: offer.id, offerName: offer.name, currency: offer.budget.currency });
+      router.push("/ajout-tache");
+    } catch (err) {
+      if (isUnauthenticated(err)) return router.push("/login");
+      setError(getApiErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <main className="min-h-screen bg-white">
@@ -44,6 +71,8 @@ export default function CreateOfferPage() {
             <input
               type="text"
               placeholder="Nom de votre offre"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
               className="mb-6 h-12 w-full rounded-md border border-gray-300 px-4 text-sm outline-none focus:border-sky-500"
             />
 
@@ -79,13 +108,20 @@ export default function CreateOfferPage() {
                   className="h-9 w-full rounded-md border border-gray-300 px-4 text-sm outline-none focus:border-sky-500"
                 />
 
-                <Link
-                  href="/ajout-tache"
-                  prefetch={true}
-                  className="mt-3 inline-flex self-end rounded-md border border-sky-500 px-5 py-3 text-sm font-semibold text-sky-500 transition hover:bg-sky-50"
+                {error && (
+                  <p role="alert" className="mt-2 text-sm text-red-600">
+                    {error}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={ajouterTache}
+                  disabled={loading}
+                  className="mt-3 inline-flex self-end rounded-md border border-sky-500 px-5 py-3 text-sm font-semibold text-sky-500 transition hover:bg-sky-50 disabled:opacity-60"
                 >
-                  + Ajouter une tâche
-                </Link>
+                  {loading ? "Création..." : "+ Ajouter une tâche"}
+                </button>
               </div>
             </div>
           </div>

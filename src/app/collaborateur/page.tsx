@@ -3,10 +3,19 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import DashboardNavbar from "@/components/DashboardNavbar";
 import Footer from "@/components/Footer";
+import { acceptCandidate, getCandidates, rejectCandidate } from "@/services/application.service";
+import { getApiErrorMessage } from "@/services/errors";
+import { initials } from "@/lib/format";
+import type { Candidate } from "@/types/task";
+
+// Profil d'un candidat vu par le délégueur : /collaborateur?task=<taskId>&collab=<collaboratorId>
+// Données réelles : identité, titre, note, score quiz, décision (accepter / refuser).
+// Avis, expériences, formations et statistiques : aucune route backend ne les expose
+// au délégueur pour l'instant, ils restent en maquette.
 
 const avis = [
   {
@@ -115,6 +124,67 @@ function LignePortfolio({
 export default function CollaborateurPage() {
   const router = useRouter();
   const [actionMessage, setActionMessage] = useState("");
+  const [erreur, setErreur] = useState("");
+  const [taskId, setTaskId] = useState<string | null>(null);
+  const [candidat, setCandidat] = useState<Candidate | null>(null);
+  const [montant, setMontant] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const t = q.get("task");
+    const c = q.get("collab");
+    if (!t || !c) {
+      setErreur("Candidat introuvable : ouvrez ce profil depuis la liste des candidats.");
+      return;
+    }
+    setTaskId(t);
+    getCandidates(t, true)
+      .then((liste) => {
+        const trouve = liste.find((x) => x.collaboratorId === c) ?? null;
+        if (!trouve) setErreur("Ce candidat n'a pas postulé à cette tâche.");
+        setCandidat(trouve);
+        if (trouve?.agreedAmount) setMontant(String(trouve.agreedAmount));
+      })
+      .catch((e) => setErreur(getApiErrorMessage(e)));
+  }, []);
+
+  const profil = candidat?.candidate ?? null;
+  const score = candidat?.quizScore ?? null;
+  const decide = candidat ? candidat.status !== "sent" : false;
+
+  const accepter = async () => {
+    if (!taskId || !candidat) return;
+    const valeur = Number(montant);
+    if (!montant || Number.isNaN(valeur) || valeur <= 0) {
+      setErreur("Indiquez le montant convenu avant d'accepter.");
+      return;
+    }
+    setErreur("");
+    setEnvoi(true);
+    try {
+      await acceptCandidate(taskId, candidat.collaboratorId, valeur);
+      router.push("/collaborateur/felicitation");
+    } catch (e) {
+      setErreur(getApiErrorMessage(e));
+      setEnvoi(false);
+    }
+  };
+
+  const refuser = async () => {
+    if (!taskId || !candidat) return;
+    setErreur("");
+    setEnvoi(true);
+    try {
+      const maj = await rejectCandidate(taskId, candidat.collaboratorId);
+      setCandidat(maj);
+      setActionMessage("Candidature refusée.");
+    } catch (e) {
+      setErreur(getApiErrorMessage(e));
+    } finally {
+      setEnvoi(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#fafafa]">
@@ -134,20 +204,13 @@ export default function CollaborateurPage() {
         <section className="rounded-xl bg-white px-8 py-8 shadow-[0_2px_12px_rgba(0,0,0,0.04)] md:px-9">
           <div className="flex flex-col gap-6 md:flex-row md:items-center">
             <div className="flex min-w-0 flex-1 items-center gap-5">
-              <div className="relative h-[140px] w-[140px] min-h-[140px] min-w-[140px] shrink-0 overflow-hidden rounded-full aspect-square" style={{ borderRadius: "50%", clipPath: "circle(50% at 50% 50%)" }}>
-                <Image
-                  src="/HESSANON Jim.png"
-                  alt="HESSANON Jim"
-                  fill
-                  sizes="140px"
-                  className="object-cover" style={{ borderRadius: "50%", clipPath: "circle(50% at 50% 50%)" }}
-                  priority
-                />
+              <div className="flex h-[140px] w-[140px] min-h-[140px] min-w-[140px] shrink-0 items-center justify-center rounded-full bg-[#e6f5fb] text-[40px] font-bold text-[#079bd3]">
+                {initials(profil?.firstName, profil?.lastName)}
               </div>
 
               <div className="min-w-0">
                 <h1 className="text-[26px] font-bold text-[#172334]">
-                  HESSANON <span className="font-normal">Jim</span>
+                  {profil?.lastName.toUpperCase() ?? ""} <span className="font-normal">{profil?.firstName ?? ""}</span>
                 </h1>
 
                 <div className="mt-4 space-y-3 text-[16px] text-[#555]">
@@ -158,7 +221,7 @@ export default function CollaborateurPage() {
                       width={19}
                       height={19}
                     />
-                    Expert en cybersécurité
+                    {profil?.title ?? "Titre non renseigné"}
                   </p>
 
                   <p className="flex items-center gap-2">
@@ -168,7 +231,7 @@ export default function CollaborateurPage() {
                       width={19}
                       height={19}
                     />
-                    Jimhessanon@gmail.com
+                    Communiqué après acceptation
                   </p>
 
                   <p className="flex items-center gap-2">
@@ -178,7 +241,7 @@ export default function CollaborateurPage() {
                       width={19}
                       height={19}
                     />
-                    +229 61000000
+                    Communiqué après acceptation
                   </p>
                 </div>
               </div>
@@ -190,12 +253,14 @@ export default function CollaborateurPage() {
                 className="flex h-[140px] w-[140px] items-center justify-center rounded-full"
                 style={{
                   background:
-                    "conic-gradient(from 0deg, #079bd3 0deg 150deg, #f3bd27 150deg 234deg, #eeeeee 234deg 360deg)",
+                    score === null
+                      ? "#eeeeee"
+                      : `conic-gradient(from 0deg, #079bd3 0deg ${score * 3.6}deg, #eeeeee ${score * 3.6}deg 360deg)`,
                 }}
               >
                 <div className="flex h-[116px] w-[116px] flex-col items-center justify-center rounded-full bg-white">
                   <span className="text-[27px] font-bold text-[#172334]">
-                    65%
+                    {score === null ? "-" : `${score}%`}
                   </span>
                   <span className="text-[15px] text-[#555]">quiz</span>
                 </div>
@@ -203,14 +268,33 @@ export default function CollaborateurPage() {
             </div>
           </div>
 
-          {/* BOUTONS CLIQUABLES SANS REDIRECTION */}
+          {/* MONTANT CONVENU : exigé par le backend pour accepter */}
+          {!decide && (
+            <div className="mt-5 flex flex-col gap-1 sm:max-w-[320px]">
+              <label htmlFor="montant" className="text-[14px] font-medium text-[#333]">
+                Montant convenu
+              </label>
+              <input
+                id="montant"
+                type="number"
+                min={1}
+                value={montant}
+                onChange={(e) => setMontant(e.target.value)}
+                placeholder="Ex. 45000"
+                className="h-[44px] rounded-md border border-[#d9d9d9] bg-white px-3 text-[15px] outline-none focus:border-[#079bd3]"
+              />
+            </div>
+          )}
+
+          {/* DÉCISION */}
           <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <button
               type="button"
-              onClick={() => router.push("/collaborateur/felicitation")}
-              className="flex h-[48px] items-center justify-center rounded-md bg-[#079bd3] text-[16px] font-medium text-white transition hover:bg-[#067eae] active:scale-[0.98]"
+              disabled={!candidat || decide || envoi}
+              onClick={accepter}
+              className="flex h-[48px] items-center justify-center rounded-md bg-[#079bd3] text-[16px] font-medium text-white transition hover:bg-[#067eae] active:scale-[0.98] disabled:opacity-50"
             >
-              Accepter
+              {envoi ? "Envoi..." : "Accepter"}
             </button>
 
             <button
@@ -223,12 +307,19 @@ export default function CollaborateurPage() {
 
             <button
               type="button"
-              onClick={() => setActionMessage("Candidature refusée.")}
-              className="flex h-[48px] items-center justify-center rounded-md border border-[#8cc9df] bg-white text-[14px] font-medium text-[#079bd3] transition hover:bg-[#eefaff] active:scale-[0.98]"
+              disabled={!candidat || decide || envoi}
+              onClick={refuser}
+              className="flex h-[48px] items-center justify-center rounded-md border border-[#8cc9df] bg-white text-[14px] font-medium text-[#079bd3] transition hover:bg-[#eefaff] active:scale-[0.98] disabled:opacity-50"
             >
               Refuser
             </button>
           </div>
+
+          {erreur && (
+            <p role="alert" className="mt-3 text-center text-[14px] font-medium text-red-600">
+              {erreur}
+            </p>
+          )}
 
           {actionMessage && (
             <p
@@ -281,9 +372,9 @@ export default function CollaborateurPage() {
               <h2 className="text-[22px] font-bold text-[#172334]">
                 Notes et avis
               </h2>
-              <span className="text-[14px] text-[#777]">(54 avis)</span>
+              <span className="text-[14px] text-[#777]">({profil?.reviewCount ?? 0} avis)</span>
               <span className="text-[13px] text-[#f5bd28]">★</span>
-              <span className="text-[11px] font-semibold text-[#444]">4.0</span>
+              <span className="text-[11px] font-semibold text-[#444]">{profil?.averageRating?.toFixed(1) ?? "-"}</span>
             </div>
 
             <div className="pt-4">

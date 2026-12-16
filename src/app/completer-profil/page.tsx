@@ -2,20 +2,47 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { addJobProfile, getJobProfiles } from "@/services/user.service";
+import { getApiErrorMessage } from "@/services/errors";
+import type { JobProfile } from "@/types/user";
+
+// Profils métier du collaborateur : GET et POST /me/job-profiles
 
 export default function CompleterProfilPage() {
   const router = useRouter();
   const [selected, setSelected] = useState<number | null>(null);
-  const [profiles, setProfiles] = useState([
-    "Expert en sécurité informatique",
-    "Informaticien réseau",
-  ]);
+  const [profiles, setProfiles] = useState<JobProfile[]>([]);
+  const [ajout, setAjout] = useState(false);
+  const [titre, setTitre] = useState("");
+  const [erreur, setErreur] = useState("");
 
-  function ajouterProfil() {
-    setProfiles((current) => [...current, "Nouveau profil"]);
-    setSelected(profiles.length);
+  useEffect(() => {
+    getJobProfiles()
+      .then((p) => {
+        setProfiles(p);
+        if (p.length) setSelected(0);
+      })
+      .catch((e) => setErreur(getApiErrorMessage(e)));
+  }, []);
+
+  async function ajouterProfil() {
+    if (!ajout) {
+      setAjout(true);
+      return;
+    }
+    if (!titre.trim()) return;
+    setErreur("");
+    try {
+      const cree = await addJobProfile(titre.trim());
+      setProfiles((current) => [...current, cree]);
+      setSelected(profiles.length);
+      setTitre("");
+      setAjout(false);
+    } catch (e) {
+      setErreur(getApiErrorMessage(e));
+    }
   }
 
   return (
@@ -60,7 +87,7 @@ export default function CompleterProfilPage() {
             <div className="space-y-3">
               {profiles.map((profile, index) => (
                 <button
-                  key={index}
+                  key={profile.id}
                   type="button"
                   onClick={() => setSelected(index)}
                   className={`flex min-h-[62px] w-full items-center overflow-hidden rounded-[5px] text-left transition ${
@@ -74,7 +101,7 @@ export default function CompleterProfilPage() {
                   </span>
 
                   <span className="flex-1 px-4 text-[14px] font-semibold text-[#252525]">
-                    {profile}
+                    {profile.title}
                   </span>
 
                   <span className="px-4 text-[20px] text-[#333]">→</span>
@@ -82,13 +109,37 @@ export default function CompleterProfilPage() {
               ))}
             </div>
 
+            {profiles.length === 0 && !ajout && (
+              <p className="text-[14px] text-[#888]">Ajoutez au moins un profil métier pour continuer.</p>
+            )}
+
+            {ajout && (
+              <input
+                autoFocus
+                value={titre}
+                onChange={(e) => setTitre(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    ajouterProfil();
+                  }
+                }}
+                placeholder="Ex. Développeur web"
+                className="mt-4 h-[44px] w-full rounded-[5px] border border-[#dedede] bg-white px-3 text-[14px] outline-none focus:border-[#079bd3]"
+              />
+            )}
+
+            {erreur && (
+              <p role="alert" className="mt-3 text-[13px] text-red-600">{erreur}</p>
+            )}
+
             <button
               type="button"
               onClick={ajouterProfil}
               className="mt-7 inline-flex h-[38px] items-center gap-2 rounded-[5px] border border-[#9acfe2] px-4 text-[12px] text-[#168bb8] transition hover:bg-[#effaff]"
             >
               <span className="text-[16px]">⊞</span>
-              Ajouter un profil
+              {ajout ? "Enregistrer le profil" : "Ajouter un profil"}
             </button>
           </div>
 
