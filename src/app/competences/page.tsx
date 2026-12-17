@@ -30,6 +30,7 @@ export default function CompetencesPage() {
 
   useEffect(() => {
     const draft = readDraft();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture du navigateur (sessionStorage, URL) après le montage, pour éviter un écart d'hydratation
     if (draft.currency) setDevise(draft.currency);
     getSkills()
       .then(setSuggestions)

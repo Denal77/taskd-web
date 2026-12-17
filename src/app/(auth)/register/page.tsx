@@ -171,7 +171,7 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <p className={labelClass}>Je souhaite m'inscrire en tant que :</p>
+              <p className={labelClass}>Je souhaite m&apos;inscrire en tant que :</p>
               <div className="space-y-3 text-sm text-[#1e1e1e]">
                 <label className="flex cursor-pointer items-center gap-3">
                   <input
@@ -204,7 +204,7 @@ export default function RegisterPage() {
                   required
                   className="mt-1 h-4 w-4 accent-[#008fe5]"
                 />
-                <span>J'accepte les conditions générales d'utilisation (CGU).</span>
+                <span>J&apos;accepte les conditions générales d&apos;utilisation (CGU).</span>
               </label>
             </div>
 

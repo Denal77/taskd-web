@@ -128,6 +128,7 @@ export default function VoirPlusPage() {
   // Candidats de la tâche active
   useEffect(() => {
     if (!tacheActiveId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture du navigateur (sessionStorage, URL) après le montage, pour éviter un écart d'hydratation
       setCandidats([]);
       return;
     }

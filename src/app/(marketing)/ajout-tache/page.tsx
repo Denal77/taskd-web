@@ -23,6 +23,7 @@ export default function AjoutTachePage() {
   useEffect(() => {
     const { step1 } = readDraft();
     if (step1) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture du navigateur (sessionStorage, URL) après le montage, pour éviter un écart d'hydratation
       setName(step1.name);
       setDescription(step1.description);
       setDeadline(step1.deadline);

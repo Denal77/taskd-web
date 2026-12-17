@@ -262,7 +262,7 @@ export default function VoirPlusDeuxPage() {
                       <div className="mt-1 flex items-center gap-2">
                         <Etoiles note={personne.note} />
                         <span className="text-[11px] text-[#aaa]">
-                          Aujourd'hui, 09:27
+                          Aujourd&apos;hui, 09:27
                         </span>
                       </div>
 

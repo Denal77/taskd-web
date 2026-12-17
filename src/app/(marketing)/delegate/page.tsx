@@ -56,7 +56,7 @@ export default function DelegatePage() {
               href="/register"
               className="rounded-md bg-sky-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-600"
             >
-              S'inscrire
+              S&apos;inscrire
             </Link>
 
             <Link

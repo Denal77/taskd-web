@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react';  
+import Link from "next/link";
 import Image from "next/image";
 // Page d'accueil du projet TaskD
 export default function Home() {
@@ -11,9 +12,9 @@ export default function Home() {
         <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
 
           {/* Logo TaskD */}
-          <a href="/" className="text-2xl font-extrabold italic text-sky-500">
+          <Link href="/" className="text-2xl font-extrabold italic text-sky-500">
             TaskD
-          </a>
+          </Link>
 
           {/* Liens de navigation */}
           <div className="hidden items-center gap-8 text-sm font-medium text-gray-700 md:flex">
@@ -36,7 +37,7 @@ export default function Home() {
               href="/register"
               className="rounded-md border border-gray-300 px-4 py-2 text-xs font-semibold text-gray-800 transition hover:bg-gray-100"
             >
-              S'inscrire
+              S&apos;inscrire
             </a>
 
             <a
@@ -73,7 +74,7 @@ export default function Home() {
           <div className="relative z-10 max-w-2xl px-7 py-12 text-white md:px-16">
 
             <h1 className="text-3xl font-extrabold leading-tight md:text-5xl">
-              Déléguez facilement les tâches n'importe quand et n'importe où
+              Déléguez facilement les tâches n&apos;importe quand et n&apos;importe où
             </h1>
 
             <p className="mt-5 text-sm text-gray-200 md:text-base">
@@ -417,9 +418,9 @@ function Temoignages() {
             <h3 className="font-bold mb-6">Termes</h3>
             <ul className="space-y-4 text-gray-300 text-sm">
               <li><a href="#" className="hover:text-white transition">Confidentialité et sécurité</a></li>
-              <li><a href="#" className="hover:text-white transition">Conditions d'utilisations</a></li>
+              <li><a href="#" className="hover:text-white transition">Conditions d&apos;utilisations</a></li>
               <li><a href="#" className="hover:text-white transition">Informations supplémentaires</a></li>
-              <li><a href="#" className="hover:text-white transition">Devis d'échange</a></li>
+              <li><a href="#" className="hover:text-white transition">Devis d&apos;échange</a></li>
             </ul>
           </div>
 

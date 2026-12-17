@@ -140,7 +140,7 @@ export default function CreerCVPage() {
         </h1>
 
         <p className="mt-1 max-w-[390px] text-[15px] leading-[1.35] text-[#888]">
-          Compléter votre CV vous permettra de vous positionner auprès d'un délégueur de tâche
+          Compléter votre CV vous permettra de vous positionner auprès d&apos;un délégueur de tâche
         </p>
 
         <form onSubmit={enregistrer}>
@@ -168,7 +168,7 @@ export default function CreerCVPage() {
                 <div className="space-y-7">
                   {experiences.map((experience, index) => (
                     <div key={index} className="rounded-[5px] border border-[#e1e1e1] p-4">
-                      <label className={labelClass}>Nom de l'expérience</label>
+                      <label className={labelClass}>Nom de l&apos;expérience</label>
                       <input
                         required
                         value={experience.nom}
